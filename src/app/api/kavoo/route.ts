@@ -16,11 +16,19 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 //   SALE_APPROVED   → cria usuário + members.acesso_pago + e-mail de acesso.
 //   SALE_COMPLETED  → a Kavoo manda depois do aprovado; se o acesso já está
 //                     liberado só garante a licença, sem segundo e-mail. Se o
-//                     aprovado não chegou, libera aqui.
+//                     aprovado não chegou, libera aqui. (O aprovado repetido
+//                     também não manda segundo e-mail.)
 //   SALE_REVERSED   → members.acesso_pago = false.
 //
+// Só libera quando o pedido tem os Vídeos Terapêuticos (produto ou order bump).
+// O webhook da Kavoo está marcado para TODOS os produtos da conta, então uma
+// venda só do Lacan, por exemplo, chega aqui e precisa ser ignorada.
+//
 // Env (Vercel, server-only):
-//   KAVOO_WEBHOOK_TOKEN  a mesma senha cadastrada no webhook da Kavoo
+//   KAVOO_WEBHOOK_TOKEN  a senha do webhook. A Kavoo manda no header
+//                        X-Webhook-Token quando a "senha de segurança" está
+//                        ligada; sem ela, vale ?token= na própria URL.
+//   KAVOO_PRODUTO_IDS    IDs numéricos Kavoo que liberam (padrão: 2157)
 //   (o resto é o mesmo do /api/kirvano: ADMIN_EMAIL/ADMIN_PASSWORD, RESEND…)
 
 export const runtime = "nodejs";
@@ -44,7 +52,7 @@ async function clientComoAdmin() {
   return client;
 }
 
-type ItemKavoo = { product_name?: string; name?: string; description?: string };
+type ItemKavoo = { product_id?: number | string; product_name?: string; name?: string; description?: string; type?: string };
 type PedidoKavoo = {
   status?: { code?: string };
   event?: string;
@@ -67,6 +75,27 @@ function detectarLicenca(payload: PedidoKavoo): boolean {
   );
 }
 
+// Pedido tem os Vídeos Terapêuticos? Pelo ID numérico da Kavoo e, de reserva,
+// pelo nome (o produto se chama "Vídeos Terapêuticos Incluso Atualizações").
+function comprouVideos(payload: PedidoKavoo): boolean {
+  const ids = (process.env.KAVOO_PRODUTO_IDS ?? "2157")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+  const itens = [
+    ...(Array.isArray(payload.items) ? payload.items : []),
+    ...(payload.product ? [payload.product] : []),
+  ];
+  return itens.some((item) => {
+    if (item?.product_id != null && ids.includes(String(item.product_id))) return true;
+    const nome = String(item?.product_name ?? item?.name ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+    return nome.includes("videos terapeuticos") || nome.includes("metaforas terapeuticas");
+  });
+}
+
 // O botão "Testar" da Kavoo manda um pedido de exemplo. Comprador de domínio
 // de exemplo não vira conta nem recebe e-mail.
 function compradorDeExemplo(email: string): boolean {
@@ -75,7 +104,8 @@ function compradorDeExemplo(email: string): boolean {
 }
 
 export async function POST(request: Request) {
-  const token = request.headers.get("x-webhook-token");
+  const token =
+    request.headers.get("x-webhook-token") ?? new URL(request.url).searchParams.get("token");
   if (!process.env.KAVOO_WEBHOOK_TOKEN || token !== process.env.KAVOO_WEBHOOK_TOKEN) {
     return NextResponse.json({ erro: "token inválido" }, { status: 401 });
   }
@@ -95,9 +125,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, acao: "teste", evento });
   }
 
+  if (!comprouVideos(payload)) {
+    return NextResponse.json({ ok: true, acao: "outro-produto", evento });
+  }
+
   const comprouLicenca = detectarLicenca(payload);
 
-  if (evento === "SALE_COMPLETED") {
+  // Acesso já ativo: não cria conta nem manda outro e-mail (só garante a
+  // licença). Vale para o "completo" que a Kavoo manda depois do aprovado e
+  // para reenvios/novas tentativas do mesmo aprovado.
+  if (evento === "SALE_COMPLETED" || evento === "SALE_APPROVED") {
     const admin = await clientComoAdmin();
     const { data: linha } = await admin
       .from("members")
