@@ -7,8 +7,12 @@ import CategoriaRow from "@/components/public/CategoriaRow";
 import PosterCard from "@/components/public/PosterCard";
 import VideoModal from "@/components/public/VideoModal";
 import type { CategoriaComMetaforas, Metafora } from "@/lib/metaforas";
+import { TEXTOS, type Idioma } from "@/lib/idioma";
 
-const CHAVE_LOCALSTORAGE = "metaforas-continuar-assistindo";
+const CHAVE_LOCALSTORAGE_PT = "metaforas-continuar-assistindo";
+// O "continuar assistindo" de cada idioma é separado: o mesmo slug em inglês
+// é outro vídeo, com outra duração.
+const CHAVE_LOCALSTORAGE_EN = "metaforas-continuar-assistindo-en";
 const EVENTO_ATUALIZACAO = "metaforas-progresso-atualizado";
 const SLUG_METAFORA_DEMO = "guarda-chuva-aberto";
 
@@ -23,8 +27,16 @@ function subscribeProgressos(callback: () => void) {
   };
 }
 
-function getSnapshotProgressos() {
-  return window.localStorage.getItem(CHAVE_LOCALSTORAGE) ?? "{}";
+function lerProgressos(chave: string) {
+  return window.localStorage.getItem(chave) ?? "{}";
+}
+
+function getSnapshotPt() {
+  return lerProgressos(CHAVE_LOCALSTORAGE_PT);
+}
+
+function getSnapshotEn() {
+  return lerProgressos(CHAVE_LOCALSTORAGE_EN);
 }
 
 function getServerSnapshotProgressos() {
@@ -39,17 +51,51 @@ function isMetaforaLiberadaDemo(metafora: Metafora) {
   );
 }
 
+// Seletor de idioma da biblioteca. Link de verdade (não estado), para a aba
+// EN ter URL própria e o compartilhamento abrir direto nela.
+function AbasIdioma({ idioma }: { idioma: Idioma }) {
+  const base =
+    "rounded-full px-3 py-1 text-xs font-semibold tracking-wide transition-colors duration-300";
+  const ativa = "bg-gold text-black";
+  const inativa = "text-zinc-300 hover:text-gold-light";
+  return (
+    <nav
+      aria-label="Idioma / Language"
+      className="glass-card flex shrink-0 items-center gap-1 rounded-full p-1"
+    >
+      <Link
+        href="/metaforas"
+        aria-current={idioma === "pt" ? "page" : undefined}
+        className={`${base} ${idioma === "pt" ? ativa : inativa}`}
+      >
+        PT
+      </Link>
+      <Link
+        href="/metaforas?lang=en"
+        aria-current={idioma === "en" ? "page" : undefined}
+        className={`${base} ${idioma === "en" ? ativa : inativa}`}
+      >
+        EN
+      </Link>
+    </nav>
+  );
+}
+
 export default function NetflixExplorer({
   categorias,
   isDemo,
   emailAluno = null,
   licencaRedes = false,
+  idioma = "pt",
 }: {
   categorias: CategoriaComMetaforas[];
   isDemo: boolean;
   emailAluno?: string | null;
   licencaRedes?: boolean;
+  idioma?: Idioma;
 }) {
+  const chaveProgresso = idioma === "en" ? CHAVE_LOCALSTORAGE_EN : CHAVE_LOCALSTORAGE_PT;
+  const t = TEXTOS[idioma];
   const router = useRouter();
   const [busca, setBusca] = useState("");
   const [selecionada, setSelecionada] = useState<Metafora | null>(null);
@@ -57,7 +103,7 @@ export default function NetflixExplorer({
 
   const progressosRaw = useSyncExternalStore(
     subscribeProgressos,
-    getSnapshotProgressos,
+    idioma === "en" ? getSnapshotEn : getSnapshotPt,
     getServerSnapshotProgressos
   );
   const progressos: ProgressoSalvo = useMemo(() => {
@@ -150,12 +196,12 @@ export default function NetflixExplorer({
 
   function salvarProgresso(slug: string, progresso: number) {
     try {
-      const atual: ProgressoSalvo = JSON.parse(getSnapshotProgressos());
+      const atual: ProgressoSalvo = JSON.parse(lerProgressos(chaveProgresso));
       const proximo = {
         ...atual,
         [slug]: { progresso, atualizadoEm: Date.now() },
       };
-      window.localStorage.setItem(CHAVE_LOCALSTORAGE, JSON.stringify(proximo));
+      window.localStorage.setItem(chaveProgresso, JSON.stringify(proximo));
       window.dispatchEvent(new Event(EVENTO_ATUALIZACAO));
     } catch {
       // localStorage indisponível — segue sem persistir
@@ -177,25 +223,24 @@ export default function NetflixExplorer({
 
   return (
     <div>
-      {!isDemo && (
-        <div className="sticky top-0 z-20 px-4 py-4 sm:px-6">
+      <div className="sticky top-0 z-20 flex items-center gap-3 px-4 py-4 sm:px-6">
+        {!isDemo && (
           <input
             type="search"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar por título ou dor..."
+            placeholder={t.buscar}
             className="glass-card w-full max-w-xs rounded-full px-4 py-1.5 text-sm text-zinc-100 placeholder:text-zinc-500 transition-colors duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] focus:border-gold/60 focus:outline-none"
           />
-        </div>
-      )}
+        )}
+        <AbasIdioma idioma={idioma} />
+      </div>
 
       <main className="pb-10">
         {resultadosBusca ? (
           <div className="animate-reveal px-4 sm:px-6">
             <h2 className="mb-3 text-sm text-zinc-400">
-              {resultadosBusca.length} resultado
-              {resultadosBusca.length === 1 ? "" : "s"} para &ldquo;{busca}
-              &rdquo;
+              {t.resultado(resultadosBusca.length, busca)}
             </h2>
             <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
               {resultadosBusca.map((metafora) => (
@@ -206,6 +251,7 @@ export default function NetflixExplorer({
                   progresso={progressoPorSlug[metafora.slug]}
                   preencherLargura
                   bloqueado={isDemo && !isMetaforaLiberadaDemo(metafora)}
+                  idioma={idioma}
                 />
               ))}
             </div>
@@ -214,6 +260,7 @@ export default function NetflixExplorer({
           <div className="animate-reveal flex flex-col gap-5 pt-4 sm:gap-6 sm:pt-6">
             {categorias.map((categoria) => (
               <CategoriaRow
+                idioma={idioma}
                 key={categoria.id}
                 titulo={categoria.nome}
                 metaforas={categoria.metaforas}
@@ -229,7 +276,8 @@ export default function NetflixExplorer({
           <div className="animate-reveal flex flex-col gap-8">
             {destaques.length > 0 && (
               <CategoriaRow
-                titulo="Vídeos novos da semana"
+                idioma={idioma}
+                titulo={t.novosDaSemana}
                 metaforas={destaques}
                 onSelect={handleSelect}
                 progressos={progressoPorSlug}
@@ -240,7 +288,8 @@ export default function NetflixExplorer({
 
             {continuarAssistindo.length > 0 && (
               <CategoriaRow
-                titulo="Continuar assistindo"
+                idioma={idioma}
+                titulo={t.continuarAssistindo}
                 metaforas={continuarAssistindo}
                 onSelect={handleSelect}
                 progressos={progressoPorSlug}
@@ -250,7 +299,8 @@ export default function NetflixExplorer({
 
             {maisVistos.length > 0 && (
               <CategoriaRow
-                titulo="Mais vistos"
+                idioma={idioma}
+                titulo={t.maisVistos}
                 metaforas={maisVistos}
                 onSelect={handleSelect}
                 progressos={progressoPorSlug}
@@ -260,6 +310,7 @@ export default function NetflixExplorer({
 
             {categorias.map((categoria) => (
               <CategoriaRow
+                idioma={idioma}
                 key={categoria.id}
                 titulo={categoria.nome}
                 metaforas={categoria.metaforas}
@@ -282,11 +333,13 @@ export default function NetflixExplorer({
           onUnlock={() => router.push("/#oferta")}
           emailAluno={emailAluno}
           licencaRedes={licencaRedes}
+          idioma={idioma}
         />
       )}
 
       {bloqueada && (
         <PaywallModal
+          idioma={idioma}
           titulo={bloqueada.titulo}
           onClose={() => setBloqueada(null)}
           onUnlock={() => router.push("/#oferta")}
@@ -300,11 +353,14 @@ function PaywallModal({
   titulo,
   onClose,
   onUnlock,
+  idioma = "pt",
 }: {
   titulo: string;
   onClose: () => void;
   onUnlock: () => void;
+  idioma?: Idioma;
 }) {
+  const en = idioma === "en";
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
@@ -318,32 +374,34 @@ function PaywallModal({
           🔒
         </span>
         <h2 className="mt-5 text-2xl font-black text-zinc-50">
-          Conteúdo Exclusivo da Biblioteca Vitalícia
+          {en ? "Members-only content" : "Conteúdo Exclusivo da Biblioteca Vitalícia"}
         </h2>
         <p className="mt-3 text-sm leading-relaxed text-zinc-300">
-          <strong className="text-emerald-300">{titulo}</strong> faz parte do
-          acervo completo de 147+ vídeos em HD.
+          <strong className="text-emerald-300">{titulo}</strong>{" "}
+          {en
+            ? "is part of the full library of therapeutic metaphor videos."
+            : "faz parte do acervo completo de 147+ vídeos em HD."}
         </p>
         <button
           type="button"
           onClick={onUnlock}
           className="mt-6 w-full rounded-full bg-emerald-400 px-5 py-4 text-sm font-black uppercase tracking-wide text-black shadow-[0_0_34px_rgba(52,211,153,0.4)] transition-transform hover:scale-[1.02]"
         >
-          Desbloquear Biblioteca por R$ 67
+          {en ? "Unlock the full library" : "Desbloquear Biblioteca por R$ 67"}
         </button>
         {/* Quem já comprou e abriu o site sem entrar cai aqui achando que perdeu o acesso. */}
         <Link
           href="/login"
           className="mt-3 block w-full rounded-full border border-white/15 px-5 py-3 text-sm font-semibold text-zinc-100 transition-colors hover:border-gold/50 hover:text-gold-light"
         >
-          Já sou aluno — Entrar
+          {en ? "Already a member — Sign in" : "Já sou aluno — Entrar"}
         </Link>
         <button
           type="button"
           onClick={onClose}
           className="mt-4 text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-300"
         >
-          Continuar explorando
+          {en ? "Keep exploring" : "Continuar explorando"}
         </button>
       </div>
     </div>

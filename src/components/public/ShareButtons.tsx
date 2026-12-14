@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { TEXTOS, type Idioma } from "@/lib/idioma";
 
 function WhatsAppIcon({ className = "h-5 w-5" }: { className?: string }) {
   return (
@@ -27,6 +28,7 @@ export default function ShareButtons({
   slug,
   mensagem,
   compacto = false,
+  idioma = "pt",
 }: {
   titulo: string;
   videoUrl: string;
@@ -37,12 +39,14 @@ export default function ShareButtons({
   slug: string;
   mensagem: string;
   compacto?: boolean;
+  idioma?: Idioma;
 }) {
+  const t = TEXTOS[idioma];
   const [copiado, setCopiado] = useState(false);
   const [preparando, setPreparando] = useState(false);
   const shareUrl =
     typeof window !== "undefined"
-      ? `${window.location.origin}/metaforas?video=${slug}`
+      ? `${window.location.origin}/metaforas?video=${slug}${idioma === "en" ? "&lang=en" : ""}`
       : "";
 
   async function compartilhar() {
@@ -107,7 +111,7 @@ export default function ShareButtons({
         type="button"
         onClick={enviarNoWhatsApp}
         disabled={preparando}
-        aria-label={preparando ? "Preparando vídeo..." : "Enviar no WhatsApp"}
+        aria-label={preparando ? t.preparandoVideo : t.enviarWhatsApp}
         className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-400 text-black shadow-[0_0_28px_rgba(52,211,153,0.45)] transition-transform hover:scale-105 disabled:opacity-80"
       >
         {preparando ? <Spinner className="h-6 w-6" /> : <WhatsAppIcon className="h-6 w-6" />}
@@ -122,7 +126,7 @@ export default function ShareButtons({
         onClick={compartilhar}
         className="glass-card flex items-center justify-center rounded-full px-4 py-2.5 text-sm font-medium text-zinc-300 transition-colors duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] hover:border-gold/50 hover:text-gold-light"
       >
-        {copiado ? "Mensagem copiada" : "Compartilhar"}
+        {copiado ? t.mensagemCopiada : t.compartilhar}
       </button>
       <button
         type="button"
@@ -132,11 +136,11 @@ export default function ShareButtons({
       >
         {preparando ? (
           <>
-            <Spinner /> Preparando vídeo...
+            <Spinner /> {t.preparandoVideo}
           </>
         ) : (
           <>
-            <WhatsAppIcon /> Enviar no WhatsApp
+            <WhatsAppIcon /> {t.enviarWhatsApp}
           </>
         )}
       </button>

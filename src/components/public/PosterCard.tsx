@@ -26,6 +26,7 @@ export default function PosterCard({
   preencherLargura = false,
   bloqueado = false,
   compacto = false,
+  idioma = "pt",
 }: {
   metafora: Metafora;
   onSelect: (metafora: Metafora) => void;
@@ -34,6 +35,7 @@ export default function PosterCard({
   preencherLargura?: boolean;
   bloqueado?: boolean;
   compacto?: boolean;
+  idioma?: "pt" | "en";
 }) {
   // A fileira de novos usa o mesmo tamanho das outras (pedido do Kenneth); o
   // que diferencia o vídeo novo é a etiqueta, em qualquer fileira onde ele apareça.
@@ -95,7 +97,7 @@ export default function PosterCard({
 
         {novo && (
           <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-gold px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-black shadow-md">
-            Novo
+            {idioma === "en" ? "New" : "Novo"}
           </span>
         )}
 

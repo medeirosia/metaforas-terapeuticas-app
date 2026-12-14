@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import PosterCard from "@/components/public/PosterCard";
 import type { Metafora } from "@/lib/metaforas";
+import { TEXTOS, type Idioma } from "@/lib/idioma";
 
 export default function CategoriaRow({
   titulo,
@@ -13,6 +14,7 @@ export default function CategoriaRow({
   isDemo = false,
   compacto = false,
   isLiberadaDemo,
+  idioma = "pt",
 }: {
   titulo: string;
   metaforas: Metafora[];
@@ -22,7 +24,9 @@ export default function CategoriaRow({
   isDemo?: boolean;
   compacto?: boolean;
   isLiberadaDemo?: (metafora: Metafora) => boolean;
+  idioma?: Idioma;
 }) {
+  const t = TEXTOS[idioma];
   const scrollRef = useRef<HTMLDivElement>(null);
 
   function scroll(direcao: "esquerda" | "direita") {
@@ -43,7 +47,7 @@ export default function CategoriaRow({
         <button
           type="button"
           onClick={() => scroll("esquerda")}
-          aria-label="Rolar para a esquerda"
+          aria-label={t.rolarEsquerda}
           className="absolute left-0 top-0 z-10 hidden h-full w-10 items-center justify-center bg-gradient-to-r from-[#0a0a0a] to-transparent text-gold-light opacity-0 transition-opacity duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] group-hover/row:opacity-100 sm:flex"
         >
           ‹
@@ -61,13 +65,14 @@ export default function CategoriaRow({
               destaque={destaque}
               bloqueado={isDemo && !(isLiberadaDemo?.(metafora) ?? (destaque && metafora.status === "liberado"))}
               compacto={compacto}
+              idioma={idioma}
             />
           ))}
         </div>
         <button
           type="button"
           onClick={() => scroll("direita")}
-          aria-label="Rolar para a direita"
+          aria-label={t.rolarDireita}
           className="absolute right-0 top-0 z-10 hidden h-full w-10 items-center justify-center bg-gradient-to-l from-[#0a0a0a] to-transparent text-gold-light opacity-0 transition-opacity duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] group-hover/row:opacity-100 sm:flex"
         >
           ›

@@ -40,10 +40,19 @@ export type CategoriaComMetaforas = Categoria & {
 
 const LINK_VENDAS =
   process.env.NEXT_PUBLIC_LINK_VENDAS ?? "metaforasterapeuticas.video";
+// Página de vendas da versão em inglês; sem ela, cai no mesmo link do PT.
+const LINK_VENDAS_EN = process.env.NEXT_PUBLIC_LINK_VENDAS_EN || LINK_VENDAS;
 
-export function criarMensagemCompartilhar(titulo: string, resumo: string) {
+export function criarMensagemCompartilhar(
+  titulo: string,
+  resumo: string,
+  idioma: "pt" | "en" = "pt"
+) {
   const corpo = resumo?.trim()
     ? `${titulo}\n\n${resumo.trim()}`
     : `${titulo}`;
+  if (idioma === "en") {
+    return `${corpo}\n\nFor more metaphors like this one, visit: ${LINK_VENDAS_EN}`;
+  }
   return `${corpo}\n\nPara mais metáforas como essa, acesse: ${LINK_VENDAS}`;
 }
