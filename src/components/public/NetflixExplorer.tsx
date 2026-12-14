@@ -64,7 +64,7 @@ function AbasIdioma({ idioma }: { idioma: Idioma }) {
       className="glass-card flex shrink-0 items-center gap-1 rounded-full p-1"
     >
       <Link
-        href="/metaforas"
+        href="/metaforas?lang=pt"
         aria-current={idioma === "pt" ? "page" : undefined}
         className={`${base} ${idioma === "pt" ? ativa : inativa}`}
       >

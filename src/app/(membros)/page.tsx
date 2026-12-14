@@ -1,4 +1,6 @@
 import Image from "next/image";
+import { redirect } from "next/navigation";
+import { getAccessState } from "@/lib/access";
 import { CHECKOUT_URL } from "@/lib/funil";
 import { getCategoriasComMetaforas } from "@/lib/metaforas-queries";
 import VideoLoop from "@/components/public/VideoLoop";
@@ -74,6 +76,11 @@ const TEORICOS = [
 ];
 
 export default async function InicioPage() {
+  // O Início é a página de vendas em português: quem comprou a versão em
+  // inglês vai direto para a biblioteca.
+  const { acessoPago, idiomaConta } = await getAccessState();
+  if (acessoPago && idiomaConta === "en") redirect("/metaforas?lang=en");
+
   const categorias = await getCategoriasComMetaforas();
   const videosPreview = categorias
     .flatMap((categoria) => categoria.metaforas)

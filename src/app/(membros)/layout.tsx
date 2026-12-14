@@ -16,7 +16,7 @@ export default async function MembrosLayout({
 }: {
   children: ReactNode;
 }) {
-  const { isDemo, userEmail } = await getAccessState();
+  const { isDemo, userEmail, idiomaConta } = await getAccessState();
 
   return (
     <div className="bg-dots flex min-h-screen flex-col font-sans font-light text-zinc-100 lg:flex-row">
@@ -47,7 +47,7 @@ export default async function MembrosLayout({
           />
         ))}
       </noscript>
-      <Sidebar isDemo={isDemo} userEmail={userEmail} />
+      <Sidebar isDemo={isDemo} userEmail={userEmail} idiomaConta={idiomaConta} />
       <div className="flex-1 pb-24 lg:pb-0">{children}</div>
       {isDemo && <SocialProofNotifications />}
     </div>

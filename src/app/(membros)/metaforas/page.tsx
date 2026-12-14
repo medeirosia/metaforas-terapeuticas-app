@@ -1,20 +1,32 @@
 import NetflixExplorer from "@/components/public/NetflixExplorer";
 import { getCategoriasComMetaforas } from "@/lib/metaforas-queries";
 import { getAccessState } from "@/lib/access";
+import type { Metadata } from "next";
 import { idiomaDe } from "@/lib/idioma";
+
+// Título da aba em inglês na versão em inglês.
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ lang?: string | string[] }>;
+}): Promise<Metadata> {
+  return idiomaDe((await searchParams).lang) === "en"
+    ? { title: "Therapeutic Video Library" }
+    : {};
+}
 
 export default async function MetaforasPage({
   searchParams,
 }: {
   searchParams: Promise<{ lang?: string | string[] }>;
 }) {
-  // ?lang=en abre a aba EN (vídeos dublados em inglês). Sem o parâmetro,
-  // a biblioteca é a mesma de sempre, em português.
-  const idioma = idiomaDe((await searchParams).lang);
-  const [categorias, { isDemo, userEmail, licencaRedes }] = await Promise.all([
-    getCategoriasComMetaforas(idioma),
-    getAccessState(),
-  ]);
+  // ?lang=en abre a aba EN (vídeos dublados em inglês) e ?lang=pt a de
+  // português. Sem o parâmetro vale o idioma da conta: quem comprou a versão
+  // em inglês (Hotmart) cai direto no EN; o resto, no português de sempre.
+  const lang = (await searchParams).lang;
+  const { isDemo, userEmail, licencaRedes, idiomaConta } = await getAccessState();
+  const idioma = lang ? idiomaDe(lang) : (idiomaConta ?? "pt");
+  const categorias = await getCategoriasComMetaforas(idioma);
 
   return (
     <NetflixExplorer

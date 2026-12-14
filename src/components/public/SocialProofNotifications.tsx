@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
 const COMPRAS = [
   ["Mariana", "Belo Horizonte"],
@@ -27,6 +28,8 @@ const NOTIFICACOES = [
 ];
 
 export default function SocialProofNotifications() {
+  // Os avisos são de compradores brasileiros, em português: fora da versão em inglês.
+  const emIngles = useSearchParams().get("lang") === "en";
   const [indice, setIndice] = useState(0);
   const [visivel, setVisivel] = useState(false);
 
@@ -47,6 +50,8 @@ export default function SocialProofNotifications() {
   }, []);
 
   const notificacao = NOTIFICACOES[indice];
+
+  if (emIngles) return null;
 
   return (
     <div
